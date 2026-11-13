@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2"><PrivateAssets>all</PrivateAssets></PackageReference>
+  </ItemGroup>
+  <!-- Exercise the production services directly on non-Windows CI hosts without WPF. -->
+  <ItemGroup>
+    <Compile Include="../../src/NEXVARY.NetScan/Services/*.cs" Link="Services/%(Filename)%(Extension)" />
+    <Compile Include="../../src/NEXVARY.NetScan/Models/*.cs" Link="Models/%(Filename)%(Extension)" />
+    <Compile Include="../NEXVARY.NetScan.Tests/*.cs" Exclude="../NEXVARY.NetScan.Tests/StartupXamlTests.cs;../NEXVARY.NetScan.Tests/AnalysisViewModelTests.cs" Link="Tests/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../src/NEXVARY.NetScan/Assets/vendors.tsv" LogicalName="NEXVARY.NetScan.Assets.vendors.tsv" />
+  </ItemGroup>
+</Project>

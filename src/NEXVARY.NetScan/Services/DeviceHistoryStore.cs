@@ -30,17 +30,22 @@ public sealed class DeviceHistoryStore
             if (!File.Exists(_filePath))
                 return Array.Empty<DeviceHistoryEntry>();
 
+            if (new FileInfo(_filePath).Length > 16 * 1024 * 1024)
+                throw new InvalidDataException("سجل الأجهزة أكبر من الحد المسموح؛ لم يتم تغييره.");
             string json = File.ReadAllText(_filePath);
-            return JsonSerializer.Deserialize<List<DeviceHistoryEntry>>(json, JsonOptions)
-                ?? new List<DeviceHistoryEntry>();
+            var entries = JsonSerializer.Deserialize<List<DeviceHistoryEntry>>(json, JsonOptions);
+            if (entries is null || entries.Any(e => e is null || string.IsNullOrWhiteSpace(e.Key) || e.NetworkId is null))
+                throw new InvalidDataException("بنية سجل الأجهزة غير صالحة؛ لم يتم تغييره.");
+            return entries;
         }
-        catch
+        catch (JsonException ex)
         {
-            return Array.Empty<DeviceHistoryEntry>();
+            throw new InvalidDataException("تعذر قراءة سجل الأجهزة؛ احتُفظ بالملف دون استبداله. يمكنك نسخه احتياطيًا أو مسحه صراحةً.", ex);
         }
     }
 
-    public IReadOnlyList<DeviceHistoryEntry> Merge(IEnumerable<DeviceInfo> discovered, DateTimeOffset now)
+    public IReadOnlyList<DeviceHistoryEntry> Merge(IEnumerable<DeviceInfo> discovered, DateTimeOffset now,
+        string networkId = "", string networkLabel = "سجل سابق — شبكة غير محددة")
     {
         var entries = Load().GroupBy(x => x.Key, StringComparer.OrdinalIgnoreCase).ToDictionary(x => x.Key, x => x.OrderByDescending(e => e.LastSeenUtc).First(), StringComparer.OrdinalIgnoreCase);
         foreach (var entry in entries.Values)
@@ -48,8 +53,9 @@ public sealed class DeviceHistoryStore
 
         foreach (var device in discovered.Where(d => d.Status == "متصل"))
         {
-            string key = BuildKey(device);
-            if (!entries.ContainsKey(key) && key.StartsWith("mac:", StringComparison.Ordinal) && entries.Remove("ip:" + device.Ip, out var unresolved))
+            string prefix = networkId.Length == 0 ? "" : "network:" + networkId + ":";
+            string key = prefix + BuildKey(device);
+            if (!entries.ContainsKey(key) && NetworkScanner.NormalizeMac(device.MacAddress) is not null && entries.Remove(prefix + "ip:" + device.Ip, out var unresolved))
             {
                 unresolved.Key = key;
                 entries[key] = unresolved;
@@ -65,6 +71,8 @@ public sealed class DeviceHistoryStore
             }
 
             entry.Ip = device.Ip;
+            entry.NetworkId = networkId;
+            entry.NetworkLabel = networkLabel;
             entry.MacAddress = device.MacAddress;
             entry.DnsServer = device.DnsServer;
             entry.HostName = device.HostName;
@@ -95,16 +103,24 @@ public sealed class DeviceHistoryStore
         if (!string.IsNullOrWhiteSpace(directory))
             Directory.CreateDirectory(directory);
 
-        string tempPath = _filePath + ".tmp";
-        File.WriteAllText(tempPath, JsonSerializer.Serialize(entries, JsonOptions));
-        File.Move(tempPath, _filePath, true);
+        string tempPath = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            string json = JsonSerializer.Serialize(entries, JsonOptions);
+            if (System.Text.Encoding.UTF8.GetByteCount(json) > 16 * 1024 * 1024)
+                throw new InvalidDataException("وصل سجل الأجهزة إلى الحد المسموح؛ احتُفظ بالسجل السابق.");
+            File.WriteAllText(tempPath, json);
+            File.Move(tempPath, _filePath, true);
+        }
+        finally { if (File.Exists(tempPath)) File.Delete(tempPath); }
     }
 
     private static string BuildKey(DeviceInfo device)
     {
-        if (!string.IsNullOrWhiteSpace(device.MacAddress) && device.MacAddress != "غير متاح")
-            return "mac:" + device.MacAddress.Replace(":", string.Empty).Replace("-", string.Empty).ToUpperInvariant();
+        if (NetworkScanner.NormalizeMac(device.MacAddress) is { } mac)
+            return "mac:" + mac.Replace(":", string.Empty);
 
         return "ip:" + device.Ip;
     }
 }
+

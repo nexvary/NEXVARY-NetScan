@@ -1,5 +1,5 @@
 #define MyAppName "NEXVARY NetScan"
-#define MyAppVersion "0.2.8"
+#define MyAppVersion "0.2.9"
 #define MyAppPublisher "NEXVARY"
 #define MyAppExeName "NEXVARY-NetScan.exe"
 
@@ -50,4 +50,5 @@ Name: "{autodesktop}\NEXVARY NetScan"; Filename: "{app}\{#MyAppExeName}"; Workin
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch NEXVARY NetScan"; Flags: nowait postinstall skipifsilent
+
 

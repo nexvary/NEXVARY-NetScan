@@ -33,6 +33,8 @@ internal static class StartupVerification
                     if (template.LoadContent() is not FrameworkElement element) throw new InvalidOperationException($"Icon {key} failed.");
                     element.Measure(new Size(64, 64));
                     element.Arrange(new Rect(0, 0, 64, 64));
+                    if (element is Image image && (image.Source is not BitmapSource bitmap || bitmap.PixelWidth == 0))
+                        throw new InvalidOperationException($"Bundled icon {key} did not decode.");
                 }
         window.UpdateLayout();
         grid.SelectedIndex = 1;
@@ -85,6 +87,21 @@ internal static class StartupVerification
         window.UpdateLayout();
         VerifySecurityLayout(findingsGrid);
         Capture(window, Path.Combine(directory, "security-compact.png"));
+        foreach (var page in new[] { ("AboutSystemTab", "SystemBackButton", "about-system"), ("AboutDeveloperTab", "DeveloperBackButton", "about-developer") })
+        {
+            ((TabItem)window.FindName(page.Item1)).IsSelected = true;
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            window.UpdateLayout();
+            if (((TabItem)window.FindName(page.Item1)).ActualWidth <= 0 || ((DataGrid)window.FindName("FindingsGrid")).IsVisible)
+                throw new InvalidOperationException("About page navigation failed.");
+            Capture(window, Path.Combine(directory, page.Item3 + "-compact.png"));
+            window.Width = 1280; window.Height = 860; window.UpdateLayout();
+            Capture(window, Path.Combine(directory, page.Item3 + ".png"));
+            ((Button)window.FindName(page.Item2)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (!((TabItem)window.FindName("DevicesTab")).IsSelected)
+                throw new InvalidOperationException("About back button failed.");
+            window.Width = window.MinWidth; window.Height = window.MinHeight;
+        }
         ((TabItem)window.FindName("DevicesTab")).IsSelected = true;
         window.Width = window.MinWidth;
         window.Height = window.MinHeight;
@@ -115,3 +132,4 @@ internal static class StartupVerification
         encoder.Save(stream);
     }
 }
+

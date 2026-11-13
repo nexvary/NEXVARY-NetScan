@@ -24,8 +24,8 @@ public sealed class DeviceHistoryStoreTests
             store.Merge(new[] { router, phone }, first);
             var merged = store.Merge(new[] { router }, second);
 
-            var savedRouter = Assert.Single(merged.Where(x => x.MacAddress == router.MacAddress));
-            var savedPhone = Assert.Single(merged.Where(x => x.MacAddress == phone.MacAddress));
+            var savedRouter = Assert.Single(merged, x => x.MacAddress == router.MacAddress);
+            var savedPhone = Assert.Single(merged, x => x.MacAddress == phone.MacAddress);
 
             Assert.Equal(first, savedRouter.FirstSeenUtc);
             Assert.Equal(second, savedRouter.LastSeenUtc);
@@ -66,3 +66,4 @@ public sealed class DeviceHistoryStoreTests
         DeviceType = "جهاز شبكة"
     };
 }
+

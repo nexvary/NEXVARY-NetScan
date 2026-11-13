@@ -26,6 +26,15 @@ public sealed class NetworkScanner
     private const int PingTimeoutMs = 420;
     private const int ErrorInsufficientBuffer = 122;
 
+    public static string BuildNetworkIdentity(NetworkContext context, IReadOnlyList<DeviceInfo> devices)
+    {
+        string? gatewayMac = NormalizeMac(devices.FirstOrDefault(d => d.IsGateway && d.Status == "متصل")?.MacAddress);
+        // Without a confirmed gateway fingerprint, do not join observations from different scans.
+        if (gatewayMac is null) return "unverified-" + Guid.NewGuid().ToString("N");
+        string value = string.Join("|", context.AdapterId, context.NetworkLabel, context.Gateway, gatewayMac);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(value)));
+    }
+
     public NetworkContext GetActiveNetwork()
     {
         uint? bestInterface = TryGetBestInterfaceIndex();
@@ -138,12 +147,16 @@ public sealed class NetworkScanner
         MergeNeighbors(discovered, ReadArpTable(context.InterfaceIndex), context);
         string dnsDisplay = FormatDnsServers(context.DnsServers);
 
+        using var nameResolutionGate = new SemaphoreSlim(32);
         var deviceTasks = discovered
             .Where(pair =>
                 IPAddress.TryParse(pair.Key, out var address) &&
                 IsUsableHostAddress(address, context.LocalAddress, context.SubnetMask))
             .Select(async pair =>
             {
+                await nameResolutionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var ip = IPAddress.Parse(pair.Key);
@@ -165,9 +178,12 @@ public sealed class NetworkScanner
                         confirmed.GetValueOrDefault(pair.Key),
                         cancellationToken)
                     .ConfigureAwait(false);
+                }
+                finally { nameResolutionGate.Release(); }
             });
 
         var devices = await Task.WhenAll(deviceTasks).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
 
         return devices
             .GroupBy(d => d.Ip, StringComparer.OrdinalIgnoreCase)
@@ -284,6 +300,7 @@ public sealed class NetworkScanner
                 .ConfigureAwait(false);
             return reply.Status == IPStatus.Success;
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch
         {
             return false;
@@ -328,6 +345,7 @@ public sealed class NetworkScanner
                 .ConfigureAwait(false);
             return string.IsNullOrWhiteSpace(entry.HostName) ? "غير معروف" : entry.HostName;
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch
         {
             return "غير معروف";
@@ -600,3 +618,4 @@ public sealed class NetworkScanner
         }
     }
 }
+
