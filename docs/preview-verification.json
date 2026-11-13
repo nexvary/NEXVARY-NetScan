@@ -1,0 +1,12 @@
+{
+  "version": "0.2.9-preview",
+  "app_source_commit": "cc546055d1fd46a3bd58f90de5af222e4c900157",
+  "installer_size": 47424120,
+  "installer_sha256": "b895f353e66f366e0a07f4c6c46d2a6fd9632fa160c50cefc0aba267456b6533",
+  "application_sha256": "a65c99d056b40d33075d345c1672af7909d862879240dda82b8ee6d3f77c8022",
+  "payload_matches_published_app": true,
+  "bundled_png_icons_verified": 43,
+  "local_tests_passed": 69,
+  "windows_execution_verified": false,
+  "signed": false
+}

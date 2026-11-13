@@ -17,6 +17,8 @@ Bundled color PNG icons, Arabic **عن النظام** and **عن المطور** 
 protected device history, network-scoped observations and handled export errors.
 See [release notes](docs/RELEASE-0.2.9.md) and [icon attribution](docs/ICONS.md).
 
+An optional unsigned [Windows preview installer](docs/PREVIEW-INSTALLER.md) can be built with NSIS on Linux while Windows validation is unavailable.
+
 Discovery, history and company-link regression tests run without Windows:
 
 ```text
