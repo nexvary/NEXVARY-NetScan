@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
+using System.Diagnostics;
 using System.Text;
 using System.Windows;
 using System.Windows.Data;
@@ -98,7 +99,14 @@ public partial class MainWindow : Window
                 context.AdapterId, context.AdapterName, context.LocalAddress.ToString(), context.SubnetMask.ToString(),
                 context.Gateway?.ToString(), Array.AsReadOnly(found.Select(d => new DeviceObservation(d.Ip,
                     NetworkScanner.NormalizeMac(d.MacAddress), d.HostName)).ToArray())));
-            RefreshHistory(_historyStore.Merge(found, DateTimeOffset.UtcNow));
+            string historyWarning = "";
+            try
+            {
+                RefreshHistory(_historyStore.Merge(found, DateTimeOffset.UtcNow,
+                    NetworkScanner.BuildNetworkIdentity(context, found), context.NetworkLabel + " • " + context.AdapterName));
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            { historyWarning = " لم يُحفظ السجل: " + ex.Message; }
 
             DeviceCountText.Text = _devices.Count.ToString();
             StatusText.Text = _devices.Count switch
@@ -111,6 +119,7 @@ public partial class MainWindow : Window
                 !context.SubnetMask.Equals(System.Net.IPAddress.Parse("255.255.255.0")))
                 StatusText.Text += " الفحص النشط محدود بنطاق /24 المحلي؛ الذاكرة تشمل الشبكة المحلية.";
             ScanProgress.Value = 100;
+            StatusText.Text += historyWarning;
         }
         catch (OperationCanceledException)
         {
@@ -208,8 +217,13 @@ public partial class MainWindow : Window
             }));
         }
 
-        File.WriteAllText(dialog.FileName, sb.ToString(), new UTF8Encoding(true));
-        StatusText.Text = "تم تصدير النتائج بنجاح.";
+        try
+        {
+            File.WriteAllText(dialog.FileName, sb.ToString(), new UTF8Encoding(true));
+            StatusText.Text = "تم تصدير النتائج بنجاح.";
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        { StatusText.Text = "تعذر تصدير النتائج. اختر مجلدًا قابلًا للكتابة. " + ex.Message; }
     }
 
     private void ClearHistoryButton_Click(object sender, RoutedEventArgs e)
@@ -257,9 +271,34 @@ public partial class MainWindow : Window
 
     private static string Csv(string value) => $"\"{((value.Length > 0 && "=+-@\t\r\n".Contains(value[0])) ? "'" + value : value).Replace("\"", "\"\"")}\"";
 
-    private void ReloadHistory() => RefreshHistory(_historyStore.Load().Select(e => { e.IsOnline = false; return e; })
-        .OrderByDescending(x => x.IsOnline)
-        .ThenByDescending(x => x.LastSeenUtc));
+    private void ReloadHistory()
+    {
+        try
+        {
+            RefreshHistory(_historyStore.Load().Select(e => { e.IsOnline = false; return e; })
+                .OrderByDescending(x => x.IsOnline).ThenByDescending(x => x.LastSeenUtc));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        { StatusText.Text = "تعذر تحميل السجل؛ احتُفظ بالملف دون تغييره. " + ex.Message; }
+    }
+
+    public string AppVersion => "الإصدار " + (typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.2.9");
+
+    private void BackToDevices_Click(object sender, RoutedEventArgs e) => DevicesTab.IsSelected = true;
+
+    private void CompanyLink_Click(object sender, RoutedEventArgs e)
+    {
+        string? target = sender switch
+        {
+            FrameworkElement { Tag: string value } => value,
+            FrameworkContentElement { Tag: string value } => value,
+            _ => null
+        };
+        if (target is null || !CompanyLinks.IsAllowed(target)) return;
+        try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        { StatusText.Text = "تعذر فتح الرابط. يمكنك نسخه من صفحة عن المطور. " + ex.Message; }
+    }
 
     private void RefreshHistory(IEnumerable<DeviceHistoryEntry> entries)
     {
@@ -289,3 +328,4 @@ public partial class MainWindow : Window
         ExportButton.IsEnabled = hasResults;
     }
 }
+

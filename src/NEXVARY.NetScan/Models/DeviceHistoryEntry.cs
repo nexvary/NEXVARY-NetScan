@@ -5,6 +5,8 @@ namespace NEXVARY.NetScan.Models;
 public sealed class DeviceHistoryEntry
 {
     public string Key { get; set; } = string.Empty;
+    public string NetworkId { get; set; } = string.Empty;
+    public string NetworkLabel { get; set; } = "سجل سابق — شبكة غير محددة";
     public string Ip { get; set; } = string.Empty;
     public string MacAddress { get; set; } = string.Empty;
     public string DnsServer { get; set; } = string.Empty;
@@ -25,3 +27,4 @@ public sealed class DeviceHistoryEntry
     [JsonIgnore]
     public string LastSeen => LastSeenUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
 }
+
