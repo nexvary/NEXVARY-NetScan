@@ -10,3 +10,5 @@ NEXVARY NetScan is a lightweight Windows desktop utility for discovering devices
 - Safe local-network operation only
 
 Development happens on `dev/foundation`.
+
+[صفحة المشروع بالعربية ولقطات Windows](docs/NETSCAN-AR.md)
