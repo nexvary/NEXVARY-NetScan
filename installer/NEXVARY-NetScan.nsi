@@ -3,6 +3,7 @@ Unicode true
 !include "LogicLib.nsh"
 !include "x64.nsh"
 !include "WinVer.nsh"
+!include "FileFunc.nsh"
 
 !define LEGACY_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\{A6521DA2-54C8-4A3F-9EB5-69A97F8B7422}_is1"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\NEXVARYNetScan"
@@ -61,36 +62,52 @@ Function .onInit
   ReadRegStr $0 HKCU "${LEGACY_KEY}" "InstallLocation"
   ${If} $0 != ""
     ; Use the registered legacy directory, including installations in a custom path.
-    GetFullPathName $INSTDIR "$0"
+    GetFullPathName $0 "$0\NEXVARY-NetScan.exe"
+    ${GetParent} "$0" $INSTDIR
   ${EndIf}
 FunctionEnd
 
 Section "NEXVARY NetScan" Main
+  StrCpy $3 11
   ReadRegStr $0 HKLM "${LEGACY_KEY}" "UninstallString"
   ${If} $0 != ""
     Goto legacy_blocked
   ${EndIf}
   ReadRegStr $0 HKCU "${LEGACY_KEY}" "InstallLocation"
   ${If} $0 != ""
-    GetFullPathName $0 "$0"
+    GetFullPathName $0 "$0\NEXVARY-NetScan.exe"
+    ${GetParent} "$0" $0
     ReadRegStr $1 HKCU "${LEGACY_KEY}" "UninstallString"
+    StrCpy $3 12
     ${If} $0 != $INSTDIR
-    ${OrIf} $1 != '"$0\unins000.exe"'
+      Goto legacy_blocked
+    ${EndIf}
+    StrCpy $3 13
+    ${If} $1 != '"$0\unins000.exe"'
     ${OrIfNot} ${FileExists} "$0\unins000.exe"
       Goto legacy_blocked
     ${EndIf}
     ClearErrors
     ExecWait '"$0\unins000.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART' $2
+    StrCpy $3 14
     ${If} ${Errors}
     ${OrIf} $2 != 0
       Goto legacy_blocked
     ${EndIf}
-    ReadRegStr $1 HKCU "${LEGACY_KEY}" "UninstallString"
-    ${If} $1 != ""
-      Goto legacy_blocked
-    ${EndIf}
+    StrCpy $3 15
+    StrCpy $2 0
+    wait_legacy_exit:
+      ReadRegStr $1 HKCU "${LEGACY_KEY}" "UninstallString"
+      ${If} $1 != ""
+      ${OrIf} ${FileExists} "$0\unins000.exe"
+        IntOp $2 $2 + 1
+        ${If} $2 >= 40
+          Goto legacy_blocked
+        ${EndIf}
+        Sleep 250
+        Goto wait_legacy_exit
+      ${EndIf}
   ${ElseIf} ${FileExists} "$INSTDIR\unins000.exe"
-    ; Leave machine-wide and unregistered legacy installations to their owner.
     Goto legacy_blocked
   ${EndIf}
   SetShellVarContext current
@@ -121,7 +138,7 @@ Section "NEXVARY NetScan" Main
 
   legacy_blocked:
     MessageBox MB_OK|MB_ICONSTOP "$(LegacyBlocked)" /SD IDOK
-    SetErrorLevel 1
+    SetErrorLevel $3
     Abort
 
   install_done:

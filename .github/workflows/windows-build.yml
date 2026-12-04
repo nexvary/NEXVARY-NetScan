@@ -69,10 +69,10 @@ jobs:
           $nsisKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\NEXVARYNetScan'
           $innoKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{A6521DA2-54C8-4A3F-9EB5-69A97F8B7422}_is1'
 
-          function Install-Nsis {
+          function Install-Nsis([string]$phase) {
             $p = Start-Process -FilePath $installer -ArgumentList "/S /D=$testDir" -PassThru -Wait
             if ($p.ExitCode -ne 0 -or !(Test-Path $installedExe) -or !(Test-Path $nsisKey)) {
-              throw "NSIS install failed with exit code $($p.ExitCode)."
+              throw "NSIS $phase failed with exit code $($p.ExitCode). Has EXE: $(Test-Path $installedExe), registered: $(Test-Path $nsisKey)."
             }
           }
 
@@ -87,8 +87,8 @@ jobs:
             }
           }
 
-          Install-Nsis
-          Install-Nsis
+          Install-Nsis "clean install"
+          Install-Nsis "repair"
           Remove-Nsis
 
           $legacy = Join-Path $env:TEMP "NetScan-Inno-0.2.7.exe"
@@ -106,7 +106,9 @@ jobs:
           # A fixture verifies that migration itself leaves local user files intact.
           Set-Content $saved '[]'
           $savedHash = (Get-FileHash $saved).Hash
-          Install-Nsis
+          $legacyPath = Get-ItemProperty $innoKey
+          Write-Host "Legacy location: $($legacyPath.InstallLocation); uninstaller: $($legacyPath.UninstallString)"
+          Install-Nsis "Inno upgrade"
           if ((Test-Path $innoKey) -or (Get-FileHash $saved).Hash -ne $savedHash) {
             throw "Inno migration left its registration or modified user data."
           }
