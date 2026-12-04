@@ -163,3 +163,37 @@ jobs:
           name: NEXVARY-NetScan-Setup-v0.2.9
           path: artifacts/installer/NEXVARY-NetScan-Setup-v0.2.9.exe
           if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/nsis-windows'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: NEXVARY-NetScan-Setup-v0.2.9
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: NEXVARY-NetScan-portable-win-x64
+          path: release
+      - name: Publish verified Windows downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v0.2.9 >/dev/null 2>&1; then
+            echo "Release v0.2.9 already exists; existing assets were kept."
+            exit 0
+          fi
+          (cd release && sha256sum NEXVARY-NetScan-Setup-v0.2.9.exe NEXVARY-NetScan.exe > SHA256SUMS.txt)
+          gh release create v0.2.9 \
+            release/NEXVARY-NetScan-Setup-v0.2.9.exe \
+            release/NEXVARY-NetScan.exe \
+            release/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "NEXVARY NetScan 0.2.9" \
+            --notes-file docs/RELEASE-0.2.9.md --latest
