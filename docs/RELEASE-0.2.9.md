@@ -10,3 +10,7 @@
 - Add regression tests for history corruption, network separation, first-seen preservation and allowed navigation.
 
 No integrated Nuclei runner or active vulnerability scanning is added. Real LAN coverage and adapter selection still require physical Windows testing. This update does not change the documented /24 sweep cap on large subnets.
+
+## Windows installer
+
+The x64 installer uses NSIS and installs for the current user. Close NetScan before upgrading. The installer migrates a registered per-user Inno Setup installation in the same folder. For a machine-wide or unregistered installation, remove the old application in Windows Apps before proceeding. Device history and saved security results remain in the user's local application data.
