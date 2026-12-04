@@ -2,6 +2,10 @@
 
 أداة Windows لاكتشاف الأجهزة على الشبكة المحلية وعرض بياناتها في واجهة عربية، مع سجل للأجهزة وميزة لمراجعة تقارير الأمان محليًا.
 
+## التحميل لنظام Windows x64
+
+[تنزيل مثبت NEXVARY NetScan 0.2.9 ‏(NSIS)](https://github.com/nexvary/NEXVARY-NetScan/releases/download/v0.2.9/NEXVARY-NetScan-Setup-v0.2.9.exe) · [ملاحظات الإصدار وبصمات الملفات](https://github.com/nexvary/NEXVARY-NetScan/releases/tag/v0.2.9)
+
 ## اكتشاف الأجهزة
 
 يعرض تبويب **الأجهزة الآن** عنوان IP وعنوان MAC واسم الجهاز والشركة المصنّعة عند توفرها، إلى جانب حالة الاتصال. يمكن البحث بالاسم أو IP أو MAC، ونسخ النتائج أو تصديرها بصيغة CSV.
